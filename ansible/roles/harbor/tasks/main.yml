@@ -1,0 +1,63 @@
+---
+# Harbor Registry role
+
+- name: Include Docker role
+  include_role:
+    name: docker
+
+- name: Install required packages
+  apt:
+    name:
+      - python3-pip
+      - openssl
+    state: present
+
+- name: Create Harbor directory
+  file:
+    path: /opt/harbor
+    state: directory
+    mode: '0755'
+
+- name: Download Harbor installer
+  get_url:
+    url: "https://github.com/goharbor/harbor/releases/download/{{ harbor_version }}/harbor-offline-installer-{{ harbor_version }}.tgz"
+    dest: /tmp/harbor-installer.tgz
+    mode: '0644'
+  register: harbor_download
+
+- name: Extract Harbor installer
+  unarchive:
+    src: /tmp/harbor-installer.tgz
+    dest: /opt
+    remote_src: yes
+  when: harbor_download.changed
+
+- name: Copy Harbor configuration
+  template:
+    src: harbor.yml.j2
+    dest: /opt/harbor/harbor.yml
+    mode: '0644'
+  notify: reinstall harbor
+
+- name: Check if Harbor is already installed
+  stat:
+    path: /opt/harbor/docker-compose.yml
+  register: harbor_installed
+
+- name: Install Harbor
+  command: ./install.sh --with-trivy
+  args:
+    chdir: /opt/harbor
+  when: not harbor_installed.stat.exists
+  register: harbor_install
+
+- name: Wait for Harbor to be healthy
+  uri:
+    url: "http://{{ ansible_host }}/api/v2.0/health"
+    method: GET
+    status_code: 200
+  register: harbor_health
+  until: harbor_health.status == 200
+  retries: 30
+  delay: 10
+  when: harbor_install is changed

@@ -1,0 +1,42 @@
+---
+# GitLab CE deployment
+
+- name: Deploy GitLab CE
+  hosts: gitlab
+  become: yes
+  roles:
+    - gitlab
+  tags:
+    - gitlab
+
+- name: Verify GitLab installation
+  hosts: gitlab
+  become: yes
+  tasks:
+    - name: Check GitLab services
+      command: gitlab-ctl status
+      register: gitlab_status
+      changed_when: false
+      ignore_errors: yes
+
+    - name: Display GitLab status
+      debug:
+        msg: "{{ gitlab_status.stdout_lines }}"
+      when: gitlab_status is success
+
+    - name: Get GitLab initial root password
+      slurp:
+        src: /etc/gitlab/initial_root_password
+      register: gitlab_password
+      ignore_errors: yes
+
+    - name: Display GitLab credentials
+      debug:
+        msg: |
+          GitLab URL: http://{{ ansible_host }}
+          Username: root
+          Password: {{ (gitlab_password.content | b64decode | regex_search('Password: (.+)', '\\1'))[0] | default('Check /etc/gitlab/initial_root_password') }}
+      when: gitlab_password is success
+  tags:
+    - gitlab
+    - verify

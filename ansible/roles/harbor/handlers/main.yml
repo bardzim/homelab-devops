@@ -1,0 +1,5 @@
+---
+- name: reinstall harbor
+  command: ./install.sh --with-trivy
+  args:
+    chdir: /opt/harbor

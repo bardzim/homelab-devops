@@ -1,0 +1,16 @@
+---
+# Kubernetes role - установка и настройка K8s кластера
+
+- name: Include containerd installation
+  include_tasks: containerd.yml
+
+- name: Include kubernetes packages installation
+  include_tasks: packages.yml
+
+- name: Include master initialization
+  include_tasks: master.yml
+  when: "'k8s_master' in group_names"
+
+- name: Include worker join
+  include_tasks: worker.yml
+  when: "'k8s_workers' in group_names"

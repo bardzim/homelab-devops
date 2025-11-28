@@ -1,0 +1,58 @@
+---
+# Ansible Inventory Example
+# Copy this file to hosts.yml and modify with your values
+# cp hosts.yml.example hosts.yml
+
+all:
+  vars:
+    ansible_user: your_user
+    ansible_ssh_pass: "{{ vault_ssh_password }}"  # Use ansible-vault
+    ansible_become: true
+    ansible_become_method: sudo
+    ansible_python_interpreter: /usr/bin/python3
+
+  children:
+    # Proxmox Hosts
+    proxmox:
+      hosts:
+        pve1:
+          ansible_host: 192.168.x.200
+          ansible_user: root
+
+    # DevOps Services
+    devops:
+      hosts:
+        gitlab:
+          ansible_host: 192.168.x.110
+          ansible_user: gitlab
+        harbor:
+          ansible_host: 192.168.x.111
+          ansible_user: harbor
+        vault:
+          ansible_host: 192.168.x.112
+          ansible_user: vault
+
+    # Kubernetes Cluster
+    k8s:
+      children:
+        k8s_master:
+          hosts:
+            k8s-master:
+              ansible_host: 192.168.x.120
+              ansible_user: k8s
+        k8s_workers:
+          hosts:
+            k8s-worker1:
+              ansible_host: 192.168.x.121
+              ansible_user: k8s
+            k8s-worker2:
+              ansible_host: 192.168.x.122
+              ansible_user: k8s
+
+    # Monitoring
+    monitoring:
+      hosts:
+        monitor:
+          ansible_host: 192.168.x.134
+          ansible_user: root
+          ansible_port: 22  # Change if non-standard

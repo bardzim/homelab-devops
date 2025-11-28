@@ -1,0 +1,21 @@
+---
+- name: restart prometheus
+  community.docker.docker_compose_v2:
+    project_src: /opt/monitoring
+    services:
+      - prometheus
+    state: restarted
+
+- name: restart alertmanager
+  community.docker.docker_compose_v2:
+    project_src: /opt/monitoring
+    services:
+      - alertmanager
+    state: restarted
+
+- name: restart loki
+  community.docker.docker_compose_v2:
+    project_src: /opt/monitoring
+    services:
+      - loki
+    state: restarted

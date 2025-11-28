@@ -1,0 +1,87 @@
+---
+# Global Variables Example
+# Copy this file to all.yml and modify with your values
+# cp all.yml.example all.yml
+
+# =============================================================================
+# NETWORK CONFIGURATION
+# =============================================================================
+network_domain: "lab.local"
+network_gateway: "192.168.x.1"
+network_dns: "192.168.x.1"
+network_subnet: "192.168.x.0/24"
+
+# =============================================================================
+# PROXMOX CONFIGURATION
+# =============================================================================
+proxmox_host: "192.168.x.200"
+proxmox_api_user: "root@pam"
+# proxmox_api_password: "{{ vault_proxmox_password }}"  # Use ansible-vault
+proxmox_node: "pve"
+proxmox_storage: "local-lvm"
+proxmox_template: "ubuntu-cloud-template"
+
+# =============================================================================
+# GITLAB CONFIGURATION
+# =============================================================================
+gitlab_external_url: "http://gitlab.{{ network_domain }}"
+gitlab_version: "18.6.1-ce.0"
+
+# =============================================================================
+# HARBOR CONFIGURATION
+# =============================================================================
+harbor_hostname: "harbor.{{ network_domain }}"
+harbor_admin_password: "{{ vault_harbor_password }}"  # Use ansible-vault
+harbor_version: "v2.11.1"
+harbor_data_volume: "/data/harbor"
+
+# =============================================================================
+# VAULT CONFIGURATION
+# =============================================================================
+vault_addr: "http://vault.{{ network_domain }}:8200"
+vault_version: "1.21.1"
+
+# =============================================================================
+# KUBERNETES CONFIGURATION
+# =============================================================================
+k8s_version: "1.31"
+k8s_pod_network_cidr: "10.244.0.0/16"
+k8s_service_cidr: "10.96.0.0/12"
+k8s_cni: "flannel"
+
+# =============================================================================
+# DOCKER CONFIGURATION
+# =============================================================================
+docker_edition: "ce"
+docker_install_compose: true
+
+# =============================================================================
+# COMMON PACKAGES
+# =============================================================================
+common_packages:
+  - curl
+  - wget
+  - vim
+  - htop
+  - git
+  - net-tools
+  - dnsutils
+  - jq
+  - unzip
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - apt-transport-https
+
+# =============================================================================
+# TIMEZONE & LOCALE
+# =============================================================================
+timezone: "UTC"
+locale: "en_US.UTF-8"
+
+# =============================================================================
+# SSH CONFIGURATION
+# =============================================================================
+ssh_port: 22
+ssh_permit_root_login: "prohibit-password"
+ssh_password_authentication: "yes"  # Set to "no" in production

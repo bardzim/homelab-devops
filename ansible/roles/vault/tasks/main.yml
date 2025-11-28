@@ -1,0 +1,127 @@
+---
+# HashiCorp Vault role
+
+- name: Install required packages
+  apt:
+    name:
+      - gpg
+      - wget
+    state: present
+
+- name: Add HashiCorp GPG key
+  shell: |
+    wget -O- https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+  args:
+    creates: /usr/share/keyrings/hashicorp-archive-keyring.gpg
+
+- name: Add HashiCorp repository
+  apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com {{ ansible_distribution_release }} main"
+    state: present
+    filename: hashicorp
+
+- name: Install Vault
+  apt:
+    name: vault
+    state: present
+    update_cache: yes
+
+- name: Create Vault data directory
+  file:
+    path: /opt/vault/data
+    state: directory
+    owner: vault
+    group: vault
+    mode: '0755'
+
+- name: Configure Vault
+  template:
+    src: vault.hcl.j2
+    dest: /etc/vault.d/vault.hcl
+    owner: vault
+    group: vault
+    mode: '0640'
+  notify: restart vault
+
+- name: Create Vault systemd override directory
+  file:
+    path: /etc/systemd/system/vault.service.d
+    state: directory
+    mode: '0755'
+
+- name: Configure Vault systemd override
+  copy:
+    content: |
+      [Service]
+      ExecStart=
+      ExecStart=/usr/bin/vault server -config=/etc/vault.d/vault.hcl
+    dest: /etc/systemd/system/vault.service.d/override.conf
+    mode: '0644'
+  notify: restart vault
+
+- name: Enable and start Vault
+  systemd:
+    name: vault
+    enabled: yes
+    state: started
+    daemon_reload: yes
+
+- name: Wait for Vault to be ready
+  wait_for:
+    port: 8200
+    host: "{{ ansible_host }}"
+    timeout: 60
+
+- name: Check Vault status
+  uri:
+    url: "http://{{ ansible_host }}:8200/v1/sys/health"
+    method: GET
+    status_code: [200, 429, 472, 473, 501, 503]
+  register: vault_status
+
+- name: Initialize Vault if not initialized
+  block:
+    - name: Initialize Vault
+      uri:
+        url: "http://{{ ansible_host }}:8200/v1/sys/init"
+        method: PUT
+        body_format: json
+        body:
+          secret_shares: 1
+          secret_threshold: 1
+        status_code: 200
+      register: vault_init
+      when: vault_status.status == 501
+
+    - name: Save Vault keys
+      copy:
+        content: |
+          Unseal Key: {{ vault_init.json.keys[0] }}
+          Root Token: {{ vault_init.json.root_token }}
+        dest: /etc/vault.d/vault-keys.txt
+        mode: '0600'
+      when: vault_init is changed
+
+    - name: Set Vault facts
+      set_fact:
+        vault_unseal_key: "{{ vault_init.json.keys[0] }}"
+        vault_root_token: "{{ vault_init.json.root_token }}"
+      when: vault_init is changed
+
+    - name: Unseal Vault
+      uri:
+        url: "http://{{ ansible_host }}:8200/v1/sys/unseal"
+        method: PUT
+        body_format: json
+        body:
+          key: "{{ vault_unseal_key }}"
+        status_code: 200
+      when: vault_init is changed
+  when: vault_status.status == 501
+
+- name: Display Vault credentials
+  debug:
+    msg: |
+      Vault URL: http://{{ ansible_host }}:8200
+      Root Token: {{ vault_root_token | default('Check /etc/vault.d/vault-keys.txt') }}
+  when: vault_init is defined and vault_init is changed

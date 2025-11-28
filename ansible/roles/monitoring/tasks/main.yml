@@ -1,0 +1,110 @@
+---
+# Monitoring role - Prometheus + Grafana + Loki stack
+
+- name: Include Docker role
+  include_role:
+    name: docker
+
+- name: Create monitoring directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - /opt/monitoring
+    - /opt/monitoring/prometheus
+    - /opt/monitoring/grafana
+    - /opt/monitoring/loki
+    - /opt/monitoring/alertmanager
+    - /opt/monitoring/grafana/provisioning/datasources
+    - /opt/monitoring/grafana/provisioning/dashboards
+    - /opt/monitoring/grafana/dashboards
+
+- name: Create Prometheus configuration
+  template:
+    src: prometheus.yml.j2
+    dest: /opt/monitoring/prometheus/prometheus.yml
+    mode: '0644'
+  notify: restart prometheus
+
+- name: Create Alertmanager configuration
+  template:
+    src: alertmanager.yml.j2
+    dest: /opt/monitoring/alertmanager/alertmanager.yml
+    mode: '0644'
+  notify: restart alertmanager
+
+- name: Create Prometheus alert rules
+  template:
+    src: alert_rules.yml.j2
+    dest: /opt/monitoring/prometheus/alert_rules.yml
+    mode: '0644'
+  notify: restart prometheus
+
+- name: Create Loki configuration
+  template:
+    src: loki-config.yml.j2
+    dest: /opt/monitoring/loki/loki-config.yml
+    mode: '0644'
+  notify: restart loki
+
+- name: Create Grafana datasources
+  template:
+    src: grafana-datasources.yml.j2
+    dest: /opt/monitoring/grafana/provisioning/datasources/datasources.yml
+    mode: '0644'
+
+- name: Create Grafana dashboard provisioning
+  copy:
+    content: |
+      apiVersion: 1
+      providers:
+        - name: 'default'
+          orgId: 1
+          folder: ''
+          type: file
+          disableDeletion: false
+          updateIntervalSeconds: 10
+          options:
+            path: /var/lib/grafana/dashboards
+    dest: /opt/monitoring/grafana/provisioning/dashboards/dashboards.yml
+    mode: '0644'
+
+- name: Download Node Exporter dashboard
+  get_url:
+    url: "https://grafana.com/api/dashboards/1860/revisions/37/download"
+    dest: /opt/monitoring/grafana/dashboards/node-exporter.json
+    mode: '0644'
+  ignore_errors: yes
+
+- name: Create Docker Compose for monitoring stack
+  template:
+    src: docker-compose.yml.j2
+    dest: /opt/monitoring/docker-compose.yml
+    mode: '0644'
+
+- name: Start monitoring stack
+  community.docker.docker_compose_v2:
+    project_src: /opt/monitoring
+    state: present
+  register: monitoring_stack
+
+- name: Wait for Grafana to be ready
+  uri:
+    url: "http://localhost:3000/api/health"
+    method: GET
+    status_code: 200
+  register: grafana_health
+  until: grafana_health.status == 200
+  retries: 30
+  delay: 5
+
+- name: Display monitoring URLs
+  debug:
+    msg: |
+      Monitoring Stack deployed!
+      
+      Prometheus: http://{{ ansible_host }}:9090
+      Grafana:    http://{{ ansible_host }}:3000 (admin / {{ grafana_admin_password }})
+      Loki:       http://{{ ansible_host }}:3100
+      Alertmanager: http://{{ ansible_host }}:9093

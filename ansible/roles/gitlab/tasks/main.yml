@@ -1,0 +1,65 @@
+---
+# GitLab CE role - установка GitLab
+
+- name: Install GitLab dependencies
+  apt:
+    name:
+      - curl
+      - openssh-server
+      - ca-certificates
+      - tzdata
+      - perl
+    state: present
+
+- name: Pre-configure postfix for non-interactive install
+  debconf:
+    name: postfix
+    question: "{{ item.question }}"
+    value: "{{ item.value }}"
+    vtype: "{{ item.vtype }}"
+  loop:
+    - { question: 'postfix/mailname', value: '{{ inventory_hostname }}', vtype: 'string' }
+    - { question: 'postfix/main_mailer_type', value: 'No configuration', vtype: 'select' }
+
+- name: Install postfix non-interactively
+  apt:
+    name: postfix
+    state: present
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Check if GitLab repository is already configured
+  stat:
+    path: /etc/apt/sources.list.d/gitlab_gitlab-ce.list
+  register: gitlab_repo
+
+- name: Add GitLab repository
+  shell: curl -fsSL https://packages.gitlab.com/install/repositories/gitlab/gitlab-ce/script.deb.sh | bash
+  when: not gitlab_repo.stat.exists
+
+- name: Install GitLab CE
+  apt:
+    name: gitlab-ce
+    state: present
+    update_cache: yes
+  environment:
+    EXTERNAL_URL: "{{ gitlab_external_url }}"
+    DEBIAN_FRONTEND: noninteractive
+  notify: reconfigure gitlab
+
+- name: Wait for GitLab to be configured
+  wait_for:
+    path: /etc/gitlab/initial_root_password
+    timeout: 600
+  ignore_errors: yes
+
+- name: Get initial root password
+  slurp:
+    src: /etc/gitlab/initial_root_password
+  register: gitlab_initial_password
+  ignore_errors: yes
+
+- name: Display GitLab root password
+  debug:
+    msg: "GitLab initial root password: {{ (gitlab_initial_password.content | b64decode | regex_search('Password: (.+)', '\\1'))[0] }}"
+  when: gitlab_initial_password is success

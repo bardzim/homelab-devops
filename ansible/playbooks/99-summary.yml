@@ -1,0 +1,65 @@
+---
+# Summary playbook - показывает итоговое состояние лаборатории
+
+- name: DevOps Lab Summary
+  hosts: localhost
+  gather_facts: no
+  tasks:
+    - name: Display summary banner
+      debug:
+        msg: |
+          
+          ╔══════════════════════════════════════════════════════════════════╗
+          ║             🚀 DEVOPS LAB DEPLOYMENT COMPLETE 🚀                 ║
+          ╚══════════════════════════════════════════════════════════════════╝
+          
+          ┌─────────────────────────────────────────────────────────────────┐
+          │                    INFRASTRUCTURE SUMMARY                       │
+          ├─────────────────────────────────────────────────────────────────┤
+          │ Service          │ URL                      │ Status            │
+          ├─────────────────────────────────────────────────────────────────┤
+          │ 🦊 GitLab        │ http://192.168.2.110     │ Deployed          │
+          │ 🐳 Harbor        │ http://192.168.2.111     │ Deployed          │
+          │ 🔐 Vault         │ http://192.168.2.112:8200│ Deployed          │
+          │ ☸️  K8s Master    │ 192.168.2.120            │ Ready             │
+          │ ☸️  K8s Worker 1  │ 192.168.2.121            │ Ready             │
+          │ ☸️  K8s Worker 2  │ 192.168.2.122            │ Ready             │
+          │ 🤖 Ansible       │ 192.168.2.101            │ Ready             │
+          └─────────────────────────────────────────────────────────────────┘
+          
+          ┌─────────────────────────────────────────────────────────────────┐
+          │                        CREDENTIALS                              │
+          ├─────────────────────────────────────────────────────────────────┤
+          │ GitLab:                                                         │
+          │   URL: http://gitlab.lab.local                                  │
+          │   User: root                                                    │
+          │   Pass: Check /etc/gitlab/initial_root_password on gitlab host  │
+          │                                                                 │
+          │ Harbor:                                                         │
+          │   URL: http://harbor.lab.local                                  │
+          │   User: admin                                                   │
+          │   Pass: Harbor123!                                              │
+          │                                                                 │
+          │ Vault:                                                          │
+          │   URL: http://vault.lab.local:8200                              │
+          │   Token: Check /etc/vault.d/vault-keys.txt on vault host        │
+          │                                                                 │
+          │ Kubernetes:                                                     │
+          │   SSH: k8s@192.168.2.120 (pass: K8s123!)                       │
+          │   kubectl config: ~/.kube/config on k8s-master                  │
+          └─────────────────────────────────────────────────────────────────┘
+          
+          ┌─────────────────────────────────────────────────────────────────┐
+          │                     DNS NAMES (lab.local)                       │
+          ├─────────────────────────────────────────────────────────────────┤
+          │ gitlab.lab.local     → 192.168.2.110                            │
+          │ harbor.lab.local     → 192.168.2.111                            │
+          │ registry.lab.local   → 192.168.2.111                            │
+          │ vault.lab.local      → 192.168.2.112                            │
+          │ k8s-master.lab.local → 192.168.2.120                            │
+          │ ansible.lab.local    → 192.168.2.101                            │
+          └─────────────────────────────────────────────────────────────────┘
+          
+  tags:
+    - summary
+    - always

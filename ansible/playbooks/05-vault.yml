@@ -1,0 +1,43 @@
+---
+# HashiCorp Vault deployment
+
+- name: Deploy HashiCorp Vault
+  hosts: vault
+  become: yes
+  roles:
+    - vault
+  tags:
+    - vault
+
+- name: Verify Vault installation
+  hosts: vault
+  become: yes
+  tasks:
+    - name: Check Vault status
+      command: vault status
+      environment:
+        VAULT_ADDR: "http://127.0.0.1:8200"
+      register: vault_status
+      changed_when: false
+      ignore_errors: yes
+
+    - name: Display Vault status
+      debug:
+        msg: "{{ vault_status.stdout_lines }}"
+
+    - name: Read Vault keys from file
+      slurp:
+        src: /etc/vault.d/vault-keys.txt
+      register: vault_keys_file
+      ignore_errors: yes
+
+    - name: Display Vault credentials
+      debug:
+        msg: |
+          Vault URL: http://{{ ansible_host }}:8200
+          Credentials stored in: /etc/vault.d/vault-keys.txt
+          {{ vault_keys_file.content | b64decode | default('') }}
+      when: vault_keys_file is success
+  tags:
+    - vault
+    - verify

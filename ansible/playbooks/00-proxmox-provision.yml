@@ -1,0 +1,177 @@
+---
+# Proxmox VM provisioning playbook
+# Creates all VMs from Ubuntu cloud image with cloud-init
+# Usage: ansible-playbook playbooks/00-proxmox-provision.yml
+
+- name: Provision VMs on Proxmox
+  hosts: pve
+  become: yes
+  vars:
+    cloud_image_url: "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"
+    cloud_image_path: "/var/lib/vz/template/iso/ubuntu-24.04-cloudimg-amd64.img"
+    ssh_public_key: "{{ lookup('file', '/root/.ssh/id_rsa.pub') }}"
+    
+    vms:
+      - id: 101
+        name: ansible-mgmt
+        ip: 192.168.2.101
+        user: ansible
+        password: Ansible123!
+        memory: 4096
+        cores: 2
+        disk: 30G
+        
+      - id: 110
+        name: gitlab
+        ip: 192.168.2.110
+        user: gitlab
+        password: GitLab123!
+        memory: 8192
+        cores: 4
+        disk: 80G
+        
+      - id: 111
+        name: harbor
+        ip: 192.168.2.111
+        user: harbor
+        password: Harbor123!
+        memory: 4096
+        cores: 2
+        disk: 100G
+        
+      - id: 112
+        name: vault
+        ip: 192.168.2.112
+        user: vault
+        password: Vault123!
+        memory: 2048
+        cores: 2
+        disk: 20G
+        
+      - id: 1000
+        name: k8s-master
+        ip: 192.168.2.120
+        user: k8s
+        password: K8s123!
+        memory: 8192
+        cores: 4
+        disk: 50G
+        
+      - id: 1001
+        name: k8s-worker1
+        ip: 192.168.2.121
+        user: k8s
+        password: K8s123!
+        memory: 8192
+        cores: 4
+        disk: 50G
+        
+      - id: 1002
+        name: k8s-worker2
+        ip: 192.168.2.122
+        user: k8s
+        password: K8s123!
+        memory: 8192
+        cores: 4
+        disk: 50G
+
+  tasks:
+    - name: Check if cloud image exists
+      stat:
+        path: "{{ cloud_image_path }}"
+      register: cloud_image
+
+    - name: Download Ubuntu cloud image
+      get_url:
+        url: "{{ cloud_image_url }}"
+        dest: "{{ cloud_image_path }}"
+        mode: '0644'
+      when: not cloud_image.stat.exists
+
+    - name: Generate SSH key if not exists
+      openssh_keypair:
+        path: /root/.ssh/id_rsa
+        type: rsa
+        size: 4096
+      register: ssh_key
+
+    - name: Create VMs
+      loop: "{{ vms }}"
+      loop_control:
+        loop_var: vm
+        label: "{{ vm.name }}"
+      block:
+        - name: "Check if VM {{ vm.id }} exists"
+          command: "qm status {{ vm.id }}"
+          register: vm_exists
+          ignore_errors: yes
+          changed_when: false
+
+        - name: "Create VM {{ vm.name }}"
+          when: vm_exists.rc != 0
+          shell: |
+            # Create VM
+            qm create {{ vm.id }} \
+              --name {{ vm.name }} \
+              --memory {{ vm.memory }} \
+              --cores {{ vm.cores }} \
+              --net0 virtio,bridge=vmbr0,firewall=1 \
+              --scsihw virtio-scsi-pci \
+              --ostype l26 \
+              --agent enabled=1
+            
+            # Import cloud image as disk
+            qm importdisk {{ vm.id }} {{ cloud_image_path }} devops-vms
+            
+            # Configure VM
+            qm set {{ vm.id }} \
+              --scsi0 devops-vms:vm-{{ vm.id }}-disk-0,size={{ vm.disk }},ssd=1 \
+              --boot order=scsi0 \
+              --ide2 devops-vms:cloudinit \
+              --serial0 socket \
+              --vga serial0
+            
+            # Cloud-init configuration
+            qm set {{ vm.id }} \
+              --ciuser {{ vm.user }} \
+              --cipassword {{ vm.password }} \
+              --ipconfig0 ip={{ vm.ip }}/24,gw=192.168.2.1 \
+              --nameserver 192.168.2.1 \
+              --searchdomain lab.local \
+              --sshkeys /root/.ssh/id_rsa.pub
+            
+            # Resize disk
+            qm resize {{ vm.id }} scsi0 {{ vm.disk }}
+          args:
+            executable: /bin/bash
+
+    - name: Start all VMs
+      loop: "{{ vms }}"
+      loop_control:
+        loop_var: vm
+        label: "{{ vm.name }}"
+      command: "qm start {{ vm.id }}"
+      ignore_errors: yes
+
+    - name: Wait for VMs to boot
+      pause:
+        seconds: 60
+        prompt: "Waiting for VMs to boot and cloud-init to complete..."
+
+    - name: Copy SSH key to VMs
+      loop: "{{ vms }}"
+      loop_control:
+        loop_var: vm
+        label: "{{ vm.name }}"
+      shell: |
+        sshpass -p '{{ vm.password }}' ssh-copy-id -o StrictHostKeyChecking=no {{ vm.user }}@{{ vm.ip }}
+      ignore_errors: yes
+
+    - name: Display provisioned VMs
+      command: qm list
+      register: qm_list
+      changed_when: false
+
+    - name: Show VM list
+      debug:
+        msg: "{{ qm_list.stdout_lines }}"

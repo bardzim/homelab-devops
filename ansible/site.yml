@@ -1,0 +1,25 @@
+---
+# Site playbook - полное развёртывание DevOps Lab
+# Usage: ansible-playbook site.yml
+
+- name: Deploy complete DevOps Lab infrastructure
+  hosts: all
+  gather_facts: yes
+
+- name: Common setup for all VMs
+  import_playbook: playbooks/01-common.yml
+
+- name: Deploy Kubernetes cluster
+  import_playbook: playbooks/02-kubernetes.yml
+
+- name: Deploy GitLab CE
+  import_playbook: playbooks/03-gitlab.yml
+
+- name: Deploy Harbor Registry
+  import_playbook: playbooks/04-harbor.yml
+
+- name: Deploy HashiCorp Vault
+  import_playbook: playbooks/05-vault.yml
+
+- name: Final summary
+  import_playbook: playbooks/99-summary.yml

@@ -1,0 +1,28 @@
+127.0.0.1 localhost
+127.0.1.1 {{ inventory_hostname }}
+
+# DevOps Lab hosts
+192.168.2.200 pve pve.lab.local
+192.168.2.1   router router.lab.local
+
+# GitLab
+192.168.2.110 gitlab gitlab.lab.local
+
+# Harbor Registry
+192.168.2.111 harbor harbor.lab.local registry.lab.local
+
+# HashiCorp Vault
+192.168.2.112 vault vault.lab.local
+
+# Kubernetes Cluster
+192.168.2.120 k8s-master k8s-master.lab.local
+192.168.2.121 k8s-worker1 k8s-worker1.lab.local
+192.168.2.122 k8s-worker2 k8s-worker2.lab.local
+
+# Ansible Management
+192.168.2.101 ansible ansible.lab.local
+
+# IPv6
+::1 localhost ip6-localhost ip6-loopback
+ff02::1 ip6-allnodes
+ff02::2 ip6-allrouters

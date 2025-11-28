@@ -1,0 +1,11 @@
+---
+# Common setup for all VMs
+
+- name: Common configuration for all DevOps VMs
+  hosts: all_vms
+  become: yes
+  roles:
+    - common
+  tags:
+    - common
+    - base

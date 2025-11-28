@@ -1,0 +1,42 @@
+---
+# Kubernetes cluster deployment
+
+- name: Deploy Kubernetes cluster
+  hosts: k8s
+  become: yes
+  serial: 1  # Deploy one at a time (master first, then workers)
+  roles:
+    - kubernetes
+  tags:
+    - kubernetes
+    - k8s
+
+- name: Verify Kubernetes cluster
+  hosts: k8s_master
+  become: yes
+  tasks:
+    - name: Get cluster nodes
+      command: kubectl get nodes -o wide
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: k8s_nodes
+      changed_when: false
+
+    - name: Display cluster status
+      debug:
+        msg: "{{ k8s_nodes.stdout_lines }}"
+
+    - name: Get all pods
+      command: kubectl get pods -A
+      environment:
+        KUBECONFIG: /etc/kubernetes/admin.conf
+      register: k8s_pods
+      changed_when: false
+
+    - name: Display pods status
+      debug:
+        msg: "{{ k8s_pods.stdout_lines }}"
+  tags:
+    - kubernetes
+    - k8s
+    - verify

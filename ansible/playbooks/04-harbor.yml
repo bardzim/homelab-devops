@@ -1,0 +1,46 @@
+---
+# Harbor Registry deployment
+
+- name: Deploy Harbor Registry
+  hosts: harbor
+  become: yes
+  roles:
+    - harbor
+  tags:
+    - harbor
+    - registry
+
+- name: Verify Harbor installation
+  hosts: harbor
+  become: yes
+  tasks:
+    - name: Check Harbor containers
+      command: docker ps --format "table \{\{.Names\}\}\t\{\{.Status\}\}"
+      register: harbor_containers
+      changed_when: false
+
+    - name: Display Harbor containers
+      debug:
+        msg: "{{ harbor_containers.stdout_lines }}"
+
+    - name: Check Harbor health
+      uri:
+        url: "http://{{ ansible_host }}/api/v2.0/health"
+        method: GET
+        status_code: 200
+      register: harbor_health
+      ignore_errors: yes
+
+    - name: Display Harbor credentials
+      debug:
+        msg: |
+          Harbor URL: http://{{ ansible_host }}
+          Username: admin
+          Password: {{ harbor_admin_password }}
+          
+          Docker login:
+          docker login {{ ansible_host }} -u admin -p {{ harbor_admin_password }}
+  tags:
+    - harbor
+    - registry
+    - verify

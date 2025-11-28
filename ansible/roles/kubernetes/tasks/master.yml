@@ -1,0 +1,101 @@
+---
+# Kubernetes master initialization
+
+- name: Check if kubeadm has already run
+  stat:
+    path: /etc/kubernetes/admin.conf
+  register: kubeadm_already_run
+
+- name: Reset kubeadm if needed
+  command: kubeadm reset -f
+  when: kubeadm_reset | default(false) | bool
+
+- name: Initialize Kubernetes master
+  command: >
+    kubeadm init
+    --apiserver-advertise-address={{ k8s_apiserver_advertise_address }}
+    --pod-network-cidr={{ k8s_pod_network_cidr }}
+    --service-cidr={{ k8s_service_cidr }}
+    --node-name={{ inventory_hostname_short }}
+  when: not kubeadm_already_run.stat.exists
+  register: kubeadm_init
+
+- name: Create .kube directory for user
+  file:
+    path: "/home/{{ ansible_user }}/.kube"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0755'
+  when: ansible_user != 'root'
+
+- name: Create .kube directory for root
+  file:
+    path: /root/.kube
+    state: directory
+    mode: '0755'
+
+- name: Copy admin.conf to user's kube config
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: "/home/{{ ansible_user }}/.kube/config"
+    remote_src: yes
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: '0600'
+  when: ansible_user != 'root'
+
+- name: Copy admin.conf to root's kube config
+  copy:
+    src: /etc/kubernetes/admin.conf
+    dest: /root/.kube/config
+    remote_src: yes
+    mode: '0600'
+
+- name: Install Flannel CNI
+  command: kubectl apply -f {{ flannel_manifest_url }}
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  when: k8s_cni == 'flannel'
+  register: flannel_install
+  retries: 3
+  delay: 10
+  until: flannel_install is success
+
+- name: Wait for master node to be ready
+  command: kubectl get nodes -o jsonpath='{.items[0].status.conditions[?(@.type=="Ready")].status}'
+  environment:
+    KUBECONFIG: /etc/kubernetes/admin.conf
+  register: node_ready
+  until: node_ready.stdout == "True"
+  retries: 30
+  delay: 10
+
+- name: Generate join command
+  command: kubeadm token create --print-join-command
+  register: join_command
+  changed_when: false
+
+- name: Store join command
+  set_fact:
+    kubeadm_join_command: "{{ join_command.stdout }}"
+
+- name: Save join command to file
+  copy:
+    content: "{{ join_command.stdout }}"
+    dest: /etc/kubernetes/join-command.sh
+    mode: '0700'
+
+- name: Install Helm
+  block:
+    - name: Download Helm installer
+      get_url:
+        url: https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+        dest: /tmp/get_helm.sh
+        mode: '0700'
+
+    - name: Install Helm
+      command: /tmp/get_helm.sh
+      environment:
+        DESIRED_VERSION: "{{ helm_version }}"
+  when: install_helm | default(true)

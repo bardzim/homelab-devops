@@ -1,0 +1,58 @@
+# Credentials and secrets
+**/secrets/
+*.secret
+*.key
+*.pem
+*.crt
+!*.example
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl
+
+# Ansible
+*.retry
+ansible/inventory/hosts.yml
+ansible/group_vars/all.yml
+!ansible/inventory/hosts.yml.example
+!ansible/group_vars/all.yml.example
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.env
+
+# Node
+node_modules/
+
+# Backup files
+*.bak
+*.backup
+
+# Docker
+docker-compose.override.yml

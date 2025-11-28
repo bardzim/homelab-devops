@@ -1,0 +1,27 @@
+# Terraform Variables Example
+# Copy this file to terraform.tfvars and fill in your values
+# cp terraform.tfvars.example terraform.tfvars
+
+# Proxmox API Configuration
+proxmox_api_url      = "https://your-proxmox-host:8006/api2/json"
+proxmox_token_id     = "terraform@pam!terraform"
+proxmox_token_secret = "your-api-token-secret-here"
+proxmox_tls_insecure = true
+
+# Proxmox Node
+proxmox_node = "pve"
+
+# VM Template
+template_name = "ubuntu-cloud-template"
+
+# Storage
+storage_pool = "local-lvm"
+
+# Network
+network_bridge  = "vmbr0"
+network_gateway = "192.168.x.1"
+
+# SSH Keys (optional)
+ssh_keys = <<EOF
+ssh-rsa AAAAB3NzaC1yc2E... your-public-key
+EOF
